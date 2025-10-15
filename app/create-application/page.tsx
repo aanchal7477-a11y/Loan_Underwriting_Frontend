@@ -12,6 +12,8 @@ import { Label } from "@/components/ui/label"
 import { ArrowLeft } from "lucide-react"
 
 import "@mantine/core/styles.css"
+import { getApplicationsFromStorage, saveApplicationsToStorage } from "@/utils/storage"
+import type { Application } from "@/app/Dashboard"  // adjust import path if needed
 
 // ----------------- Types -----------------
 type FileMap = {
@@ -52,7 +54,6 @@ function ApplicationFormStep({
             placeholder="Enter application name"
             value={formData.applicationName}
             onChange={(e) => onInputChange("applicationName", e.target.value)}
-            className="focus:ring-2 focus:ring-blue-500"
           />
         </div>
 
@@ -66,7 +67,6 @@ function ApplicationFormStep({
             placeholder="Enter loan amount"
             value={formData.loanAmount}
             onChange={(e) => onInputChange("loanAmount", e.target.value)}
-            className="focus:ring-2 focus:ring-blue-500"
           />
         </div>
 
@@ -108,12 +108,8 @@ function DocumentUploadStep({
     <Card className="max-w-2xl mx-auto shadow-md border rounded-xl">
       <CardContent className="p-8 space-y-8">
         <div className="text-center space-y-2">
-          <h2 className="text-2xl font-bold text-gray-800">
-            Upload Required Documents
-          </h2>
-          <p className="text-gray-600">
-            Please upload all 5 required borrower documents (PDF only).
-          </p>
+          <h2 className="text-2xl font-bold text-gray-800">Upload Required Documents</h2>
+          <p className="text-gray-600">Please upload all 5 required borrower documents (PDF only).</p>
         </div>
 
         <div className="grid gap-6 sm:grid-cols-2">
@@ -132,10 +128,7 @@ function DocumentUploadStep({
                 id={doc.key}
                 type="file"
                 accept="application/pdf"
-                onChange={(e) =>
-                  handleFileChange(doc.key as keyof FileMap, e.target.files)
-                }
-                className="focus:ring-2 focus:ring-blue-500"
+                onChange={(e) => handleFileChange(doc.key as keyof FileMap, e.target.files)}
               />
               {uploadedFiles[doc.key as keyof FileMap] && (
                 <p className="text-sm text-green-600 mt-1">
@@ -145,14 +138,6 @@ function DocumentUploadStep({
             </div>
           ))}
         </div>
-
-        {isComplete && (
-          <div className="bg-green-50 border border-green-200 rounded-lg p-4 text-center">
-            <p className="text-green-700 font-medium">
-              ✅ All required documents uploaded.
-            </p>
-          </div>
-        )}
 
         <Button
           onClick={onFinish}
@@ -171,13 +156,7 @@ export default function CreateApplication() {
   const router = useRouter()
   const [currentStep, setCurrentStep] = useState(1)
   const [formData, setFormData] = useState({ applicationName: "", loanAmount: "" })
-  const [uploadedFiles, setUploadedFiles] = useState<FileMap>({
-    application: null,
-    bank: null,
-    paystub: null,
-    tax: null,
-    id: null,
-  })
+  const [uploadedFiles, setUploadedFiles] = useState<Partial<FileMap>>({})
 
   const handleInputChange = (field: string, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }))
@@ -193,8 +172,86 @@ export default function CreateApplication() {
     setUploadedFiles((prev) => ({ ...prev, [key]: file }))
   }
 
-  const handleFinish = () => {
+  const handleFinish = async () => {
+    const newApplication: Application = {
+      id: `#${Math.floor(1000 + Math.random() * 9000)}`,
+      applicant: formData.applicationName,
+      loanType: "Personal Loan",
+      amount: `$${formData.loanAmount}`,
+      status: "Documents Pending",
+      statusColor: "bg-orange-500",
+      approvalStages: [
+        { stage: "Approval Initiated", completed: true, approver: "System", date: new Date().toLocaleDateString(), time: new Date().toLocaleTimeString() },
+        { stage: "Process", completed: false, approver: null, date: null, time: null },
+        { stage: "Qualify", completed: false, approver: null, date: null, time: null },
+        { stage: "Final Step", completed: false, approver: null, date: null, time: null },
+      ],
+    }
+
+    // Save in localStorage
+    const existing = getApplicationsFromStorage()
+    const updated = [newApplication, ...existing]
+    saveApplicationsToStorage(updated)
+
+    // Redirect immediately
     router.push("/?success=true")
+
+    // Background upload
+    submitApplication(newApplication.id, uploadedFiles as FileMap)
+  }
+
+  async function submitApplication(appId: string, files: FileMap) {
+    try {
+      const newform = new FormData()
+      newform.append("application_pdf", files.application as File)
+      newform.append("bank_statement_pdf", files.bank as File)
+      newform.append("pay_stub_pdf", files.paystub as File)
+      newform.append("tax_return_pdf", files.tax as File)
+      newform.append("id_proof_pdf", files.id as File)
+      // ✅ Convert number to string before appending
+      newform.append("declared_amount", String(formData.loanAmount))
+
+      const res = await fetch("http://localhost:8000/underwrite", {
+        method: "POST",
+        body: newform,
+      })
+
+      if (!res.ok) throw new Error("Upload failed")
+
+      // const result = JSON.parse(await res.json())
+      const result = await res.json()
+      
+      // console.log(JSON.parse(result))
+      
+      const decision = result?.decision.trim() || "pending"
+      const approvalStages = result?.stages || []
+      
+      console.log("result",result)
+      // Update localStorage
+      const apps = getApplicationsFromStorage()
+      const updated = apps.map(app =>
+        app.id === appId
+          ? {
+              ...app,
+              status: decision,
+              statusColor:
+                decision.toLowerCase() === "approved"
+                  ? "bg-green-500"
+                  :  "bg-red-500",
+                approvalStages,
+            }
+          : app
+      )
+      saveApplicationsToStorage(updated)
+
+      // Tell dashboard
+      window.dispatchEvent(new Event("applications:updated"))
+
+      return decision
+    } catch (err) {
+      console.error("File submission failed:", err)
+      return "failed"
+    }
   }
 
   const isStep1Valid =
@@ -216,13 +273,7 @@ export default function CreateApplication() {
 
         {/* Stepper */}
         <div className="bg-white shadow-sm rounded-lg p-6 border">
-          <Stepper
-            active={currentStep - 1}
-            onStepClick={() => {}}
-            className="mb-2"
-            size="sm"
-            allowNextStepsSelect={false}
-          >
+          <Stepper active={currentStep - 1} size="sm" allowNextStepsSelect={false}>
             <Stepper.Step label="Step 1" description="Application Details" />
             <Stepper.Step label="Step 2" description="Upload Documents" />
           </Stepper>
@@ -240,7 +291,7 @@ export default function CreateApplication() {
 
         {currentStep === 2 && (
           <DocumentUploadStep
-            uploadedFiles={uploadedFiles}
+            uploadedFiles={uploadedFiles as FileMap}
             onFileUpload={handleFileUpload}
             onFinish={handleFinish}
           />

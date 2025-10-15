@@ -9,14 +9,16 @@ import { useSearchParams } from "next/navigation"
 import { Stepper } from "@mantine/core"
 import { ApplicationsTable } from "@/components/loan/applications-table"
 import '@mantine/core/styles.css'
+import { getApplicationsFromStorage } from "@/utils/storage"
 
-interface Application {
+export interface Application {
   id: string
   applicant: string
   loanType: string
   amount: string
   status: string
   statusColor: string
+  decision? : string
   approvalStages: Array<{
     stage: string
     completed: boolean
@@ -26,65 +28,42 @@ interface Application {
   }>
 }
 
-const mockApplications: Application[] = [
-  {
-    id: "#6789",
-    applicant: "Emily Hemphill",
-    loanType: "Personal Loan",
-    amount: "$80,000",
-    status: "Documents Pending",
-    statusColor: "bg-orange-500",
-    approvalStages: [
-      { stage: "Approval Initiated", completed: true, approver: "Billy Hemphill", date: "18-03-2019", time: "11:01" },
-      { stage: "Process", completed: true, approver: "Sarah Johnson", date: "19-03-2019", time: "14:30" },
-      { stage: "Qualify", completed: false, approver: null, date: null, time: null },
-      { stage: "Final Step", completed: false, approver: null, date: null, time: null },
-    ],
-  },
-  {
-    id: "#6788",
-    applicant: "Connor Holmes",
-    loanType: "Business Loan",
-    amount: "$250,000",
-    status: "Documents Pending",
-    statusColor: "bg-orange-500",
-    approvalStages: [
-      { stage: "Approval Initiated", completed: true, approver: "Mike Wilson", date: "15-03-2019", time: "09:15" },
-      { stage: "Process", completed: false, approver: null, date: null, time: null },
-      { stage: "Qualify", completed: false, approver: null, date: null, time: null },
-      { stage: "Final Step", completed: false, approver: null, date: null, time: null },
-    ],
-  },
-  {
-    id: "#6787",
-    applicant: "Andy Jacobs",
-    loanType: "Home Loan",
-    amount: "$Approved",
-    status: "Approved",
-    statusColor: "bg-green-500",
-    approvalStages: [
-      { stage: "Approval Initiated", completed: true, approver: "Billy Hemphill", date: "18-03-2019", time: "11:01" },
-      { stage: "Process", completed: true, approver: "Sarah Johnson", date: "19-03-2019", time: "14:30" },
-      { stage: "Qualify", completed: true, approver: "Andy Jacobs", date: "18-03-2020", time: "11:07" },
-      { stage: "Final Step", completed: true, approver: "John Smith", date: "20-03-2020", time: "16:45" },
-    ],
-  },
-]
-
 export default function Dashboard() {
-  const [selectedApplication, setSelectedApplication] = useState(mockApplications[0])
+  const [applications, setApplications] = useState<Application[]>([])
+  const [selectedApplication, setSelectedApplication] = useState<Application | null>(null)
   const [showSuccessBanner, setShowSuccessBanner] = useState(false)
   const searchParams = useSearchParams()
 
+  // Initial + listen to storage updates
+  useEffect(() => {
+    setApplications(getApplicationsFromStorage())
+    const apps = getApplicationsFromStorage()
+    if (apps.length > 0) setSelectedApplication(apps[0])
+
+    function handleUpdate() {
+      const updated = getApplicationsFromStorage()
+      setApplications(updated)
+      if (updated.length > 0) setSelectedApplication(updated[0])
+    }
+
+    window.addEventListener("applications:updated", handleUpdate)
+    return () => window.removeEventListener("applications:updated", handleUpdate)
+  }, [])
+
+  // Success banner
   useEffect(() => {
     const success = searchParams.get("success")
     if (success === "true") {
+      const updated = getApplicationsFromStorage()
+      setApplications(updated)
+      if (updated.length > 0) setSelectedApplication(updated[0])
       setShowSuccessBanner(true)
       window.history.replaceState({}, "", "/")
     }
   }, [searchParams])
 
-  const currentStepIndex = selectedApplication.approvalStages.filter(stage => stage.completed).length
+  const currentStepIndex =
+    selectedApplication?.approvalStages.filter(stage => stage.completed).length ?? 0
 
   return (
     <div className="min-h-screen bg-gray-50 p-6">
@@ -119,31 +98,33 @@ export default function Dashboard() {
         )}
 
         {/* Application Progress */}
-        <div className="bg-white rounded-xl shadow-sm border p-6">
-          <h2 className="text-xl font-semibold text-gray-900 mb-4">Application Progress</h2>
-          <Stepper
-            active={currentStepIndex}
-            className="mb-2"
-            breakpoint="sm"
-            allowNextStepsSelect={false}
-          >
-            {selectedApplication.approvalStages.map((stage, index) => (
-              <Stepper.Step
-                key={index}
-                label={`Step ${index + 1}`}
-                description={stage.stage}
-                completed={stage.completed}
-              />
-            ))}
-          </Stepper>
-        </div>
+        {selectedApplication && (
+          <div className="bg-white rounded-xl shadow-sm border p-6">
+            <h2 className="text-xl font-semibold text-gray-900 mb-4">Application Progress</h2>
+            <Stepper
+              active={currentStepIndex}
+              className="mb-2"
+              breakpoint="sm"
+              allowNextStepsSelect={false}
+            >
+              {selectedApplication.approvalStages.map((stage, index) => (
+                <Stepper.Step
+                  key={index}
+                  label={`Step ${index + 1}`}
+                  description={stage.stage}
+                  completed={stage.completed}
+                />
+              ))}
+            </Stepper>
+          </div>
+        )}
 
         {/* Applications Table Section */}
         <div className="bg-white rounded-xl shadow-sm border p-6">
           <h2 className="text-xl font-semibold text-gray-900 mb-4">All Applications</h2>
           <ApplicationsTable
-            applications={mockApplications}
-            selectedApplication={selectedApplication}
+            applications={applications}
+            selectedApplication={selectedApplication ?? undefined}
             onApplicationSelect={setSelectedApplication}
           />
         </div>

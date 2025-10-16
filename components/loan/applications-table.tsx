@@ -27,61 +27,56 @@ export function ApplicationsTable({
   className,
 }: ApplicationsTableProps) {
   return (
-    <Card className={cn("shadow-sm border rounded-xl", className)}>
+    <Card className={cn("shadow-lg border p-0 rounded-sm border-slate-300  overflow-hidden", className)}>
       <CardContent className="p-0">
-        <div className="overflow-x-auto rounded-xl">
+        <div className="overflow-hidden">
           <table className="w-full border-collapse text-sm">
-            <thead className="bg-gray-100">
+            <thead className="font-bold bg-gray-50">
               <tr>
-                <th className="text-left px-6 py-3 font-semibold text-gray-600 uppercase tracking-wider text-xs">
-                  Application No
-                </th>
-                <th className="text-left px-6 py-3 font-semibold text-gray-600 uppercase tracking-wider text-xs">
-                  Applicant
-                </th>
-                <th className="text-left px-6 py-3 font-semibold text-gray-600 uppercase tracking-wider text-xs">
-                  Loan Type
-                </th>
-                <th className="text-left px-6 py-3 font-semibold text-gray-600 uppercase tracking-wider text-xs">
-                  Amount
-                </th>
-                <th className="text-left px-6 py-3 font-semibold text-gray-600 uppercase tracking-wider text-xs">
-                  Status
-                </th>
+                {["Application No", "Applicant", "Loan Type", "Amount", "Status"].map((header) => (
+                  <th
+                    key={header}
+                    className="text-left px-6 py-3 font-bold text-gray-600 uppercase tracking-wider text-xs"
+                  >
+                    {header}
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody>
               {applications.length > 0 ? (
-                applications.map((application, idx) => (
-                  <tr
-                    key={application.id}
-                    className={cn(
-                      "border-b transition-colors duration-150 cursor-pointer",
-                      idx % 2 === 0 ? "bg-white" : "bg-gray-50",
-                      "hover:bg-blue-50/50",
-                      selectedApplication?.id === application.id
-                        ? "bg-blue-50 border-l-4 border-blue-500"
-                        : ""
-                    )}
-                    onClick={() => onApplicationSelect(application)}
-                  >
-                    <td className="px-6 py-4 font-medium text-gray-900">{application.id}</td>
-                    <td className="px-6 py-4 text-gray-800">{application.applicant}</td>
-                    <td className="px-6 py-4 text-gray-700">{application.loanType}</td>
-                    <td className="px-6 py-4 font-semibold text-gray-900">{application.amount}</td>
-                    <td className="px-6 py-4">
-                      <Badge
-                        className={cn(
-                          "px-3 py-1 rounded-full text-xs font-medium shadow-sm",
-                          application.statusColor,
-                          "text-white"
-                        )}
-                      >
-                        {application.status}
-                      </Badge>
-                    </td>
-                  </tr>
-                ))
+                applications.map((application, idx) => {
+                  const isSelected = selectedApplication?.id === application.id
+                  return (
+                    <tr
+                      key={application.id}
+                      className={cn(
+                        "transition-all duration-200 cursor-pointer transform hover:scale-[1.01]",
+                        idx % 2 === 0 ? "bg-white" : "bg-gray-50",
+                        isSelected
+                          ? "bg-blue-50 border-l-4 border-blue-500 shadow-md"
+                          : "hover:bg-blue-50"
+                      )}
+                      onClick={() => onApplicationSelect(application)}
+                    >
+                      <td className="px-6 py-4 font-semibold text-gray-900">{application.id}</td>
+                      <td className="px-6 py-4 text-gray-800">{application.applicant}</td>
+                      <td className="px-6 py-4 text-gray-700">{application.loanType}</td>
+                      <td className="px-6 py-4 font-semibold text-gray-900">{application.amount}</td>
+                      <td className="px-6 py-4">
+                        <Badge
+                          className={cn(
+                            "px-3 py-1 rounded-full text-xs font-semibold shadow-sm",
+                            application.statusColor,
+                            "text-white"
+                          )}
+                        >
+                          {application.status}
+                        </Badge>
+                      </td>
+                    </tr>
+                  )
+                })
               ) : (
                 <tr>
                   <td

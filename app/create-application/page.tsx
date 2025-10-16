@@ -9,11 +9,13 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { ArrowLeft } from "lucide-react"
+import { ArrowLeft, CheckCircle, Plus } from "lucide-react"
 
 import "@mantine/core/styles.css"
 import { getApplicationsFromStorage, saveApplicationsToStorage } from "@/utils/storage"
 import type { Application } from "@/app/Dashboard"  // adjust import path if needed
+import MainHeader from "@/components/MainHeader"
+import MainFooter from "@/components/MainFooter"
 
 // ----------------- Types -----------------
 type FileMap = {
@@ -46,12 +48,12 @@ function ApplicationFormStep({
       <CardContent className="space-y-6">
         <div className="space-y-2">
           <Label htmlFor="applicationName" className="font-medium text-gray-700">
-            Application Name
+            Applicant Name
           </Label>
           <Input
             id="applicationName"
             type="text"
-            placeholder="Enter application name"
+            placeholder="Enter applicant name"
             value={formData.applicationName}
             onChange={(e) => onInputChange("applicationName", e.target.value)}
           />
@@ -104,52 +106,63 @@ function DocumentUploadStep({
     onFileUpload(key, files[0])
   }
 
+  const docs = [
+    { key: "application", label: "Application Form" },
+    { key: "bank", label: "Bank Statement" },
+    { key: "paystub", label: "Pay Stub" },
+    { key: "tax", label: "Tax Return" },
+    { key: "id", label: "ID Proof" },
+  ] as const
+
   return (
-    <Card className="max-w-2xl mx-auto shadow-md border rounded-xl">
-      <CardContent className="p-8 space-y-8">
-        <div className="text-center space-y-2">
-          <h2 className="text-2xl font-bold text-gray-800">Upload Required Documents</h2>
-          <p className="text-gray-600">Please upload all 5 required borrower documents (PDF only).</p>
-        </div>
+    <Card className="max-w-3xl mx-auto shadow-lg border rounded-xl p-6">
+      <div className="text-center mb-6">
+        <h2 className="text-2xl font-bold text-gray-800">Upload Documents</h2>
+        <p className="text-gray-500">Upload all required files (PDF only).</p>
+      </div>
 
-        <div className="grid gap-6 sm:grid-cols-2">
-          {[
-            { key: "application", label: "Application Form" },
-            { key: "bank", label: "Bank Statement" },
-            { key: "paystub", label: "Pay Stub" },
-            { key: "tax", label: "Tax Return" },
-            { key: "id", label: "ID Proof" },
-          ].map((doc) => (
-            <div key={doc.key} className="space-y-2">
-              <Label htmlFor={doc.key} className="font-medium text-gray-700">
-                {doc.label}
-              </Label>
-              <Input
-                id={doc.key}
-                type="file"
-                accept="application/pdf"
-                onChange={(e) => handleFileChange(doc.key as keyof FileMap, e.target.files)}
-              />
-              {uploadedFiles[doc.key as keyof FileMap] && (
-                <p className="text-sm text-green-600 mt-1">
-                  ✅ {uploadedFiles[doc.key as keyof FileMap]?.name} uploaded
-                </p>
-              )}
+      <div className="grid gap-4 sm:grid-cols-1">
+        {docs.map((doc) => {
+          const file = uploadedFiles[doc.key]
+          return (
+            <div key={doc.key} className="flex items-center justify-between bg-gray-50 p-3 rounded-lg border border-gray-200 hover:border-blue-400 transition-colors">
+              <div className="flex flex-col">
+                <span className="font-medium text-gray-700">{doc.label}</span>
+                {file && (
+                  <span className="text-sm text-green-600 flex items-center gap-1 mt-1">
+                    <CheckCircle className="w-4 h-4" /> {file.name}
+                  </span>
+                )}
+              </div>
+              <label
+                htmlFor={doc.key}
+                className="cursor-pointer bg-blue-600 hover:bg-blue-700 text-white text-sm px-3 py-1 rounded-md font-semibold"
+              >
+                {file ? "Change" : "Upload"}
+                <input
+                  id={doc.key}
+                  type="file"
+                  accept="application/pdf"
+                  className="hidden"
+                  onChange={(e) => handleFileChange(doc.key, e.target.files)}
+                />
+              </label>
             </div>
-          ))}
-        </div>
+          )
+        })}
+      </div>
 
-        <Button
-          onClick={onFinish}
-          disabled={!isComplete}
-          className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 text-white font-semibold"
-        >
-          {isComplete ? "Upload all documents" : "Upload all documents to continue"}
-        </Button>
-      </CardContent>
+      <Button
+        onClick={onFinish}
+        disabled={!isComplete}
+        className="w-full mt-6 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-500 text-white font-semibold py-3"
+      >
+        {isComplete ? "Upload all documents" : "Upload all documents to continue"}
+      </Button>
     </Card>
   )
 }
+
 
 // ----------------- Main Page -----------------
 export default function CreateApplication() {
@@ -258,18 +271,22 @@ export default function CreateApplication() {
     formData.applicationName.trim() !== "" && formData.loanAmount.trim() !== ""
 
   return (
-    <div className="min-h-screen bg-gray-50 p-8">
-      <div className="max-w-5xl mx-auto space-y-8">
-        {/* Header with Back Button */}
-        <div className="flex items-center gap-4">
+    <div className="min-h-screen flex flex-col bg-gray-50">
+      {/* header */}
+      <div className="bg-sidebar  overflow-hidden bg-blue-500 border-b border-gray-300 p-2 px-4 flex items-center justify-between sticky top-0 z-50">
+      {/* Sidebar Title */}
+      <h1 className="text-3xl font-bold text-gray-900">Loan Applications</h1>
           <Link href="/">
-            <Button variant="ghost" size="sm" className="text-gray-700">
-              <ArrowLeft className="w-4 h-4 mr-2" />
-              Back to Dashboard
+            <Button className="bg-blue-600 hover:bg-blue-700 shadow-sm">
+              {/* <Plus className="w-4 h-4 mr-2" /> */}
+              Dashboard
             </Button>
           </Link>
-          <h1 className="text-3xl font-bold text-gray-900">Loan Application</h1>
-        </div>
+     
+    </div>
+    <div className=" flex-1 pt-3">
+        <div className="max-w-5xl mx-auto space-y-8">
+
 
         {/* Stepper */}
         <div className="bg-white shadow-sm rounded-lg p-6 border">
@@ -297,6 +314,9 @@ export default function CreateApplication() {
           />
         )}
       </div>
+    </div>
+      
+      <MainFooter />
     </div>
   )
 }
